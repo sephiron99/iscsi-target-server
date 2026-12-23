@@ -245,10 +245,11 @@ impl LunDialog {
         self.browse.on().bn_clicked({
             let this = self.clone();
             move || {
-                let chosen = file_dialog::open(
-                    this.wnd.hwnd(),
-                    &[("Disk images", "*.img;*.raw;*.bin"), ("All files", "*.*")],
-                )?;
+                let images = match this.selected_kind() {
+                    BackendKind::Vhd => ("VHD files", "*.vhd"),
+                    _ => ("Disk images", "*.img;*.raw;*.bin"),
+                };
+                let chosen = file_dialog::open(this.wnd.hwnd(), &[images, ("All files", "*.*")])?;
                 if let Some(chosen) = chosen {
                     this.path.set_text(&chosen)?;
                 }

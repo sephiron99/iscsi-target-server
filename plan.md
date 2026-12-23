@@ -14,7 +14,7 @@
 - wire 계층, Target/Session, SCSI, Storage, 관리 UI의 의존 방향을 분리한다.
 - 먼저 end-to-end로 동작하는 Target Server를 완성한다.
 - 프로젝트 전체를 하나의 단위로 배포한다. PDU 파싱 같은 부분을 별도 크레이트로 떼어 공개하지 않고 crates.io에도 올리지 않는다. 배포는 GitHub release의 실행 파일로 한다.
-- VHD/VMDK 가상 디스크 포맷 지원은 1~11단계의 모든 과업이 완성된 뒤 최후 순위(12단계)로 미룬다. 그 전에는 조사, 의존성 추가와 구현을 시작하지 않는다.
+- VMDK 가상 디스크 포맷 지원은 1~11단계의 모든 과업이 완성된 뒤 최후 순위(12단계)로 미룬다. fixed/dynamic VHD는 사용자 요청으로 앞당겨 구현했다. VMDK는 그 전에는 조사, 의존성 추가와 구현을 시작하지 않는다.
 - 각 단계는 정상 동작뿐 아니라 잘못된 peer 입력, 자원 제한과 상태 전환 테스트를 포함해야 완료로 본다.
 
 ## 현재 출발점
@@ -158,7 +158,7 @@
 - protocol/Session 계층이 파일 경로나 Win32 타입을 알지 않고 backend를 사용할 수 있다.
 - 여러 Session의 동시 I/O, flush와 종료 시 데이터 일관성이 검증된다.
 
-VHD/VMDK 지원은 이 단계의 범위가 아니며 12단계로 미뤘다. 이 단계의 image backend는 raw IMG/file만 뜻한다.
+VHD/VMDK 지원은 이 단계의 범위가 아니며 12단계에서 다룬다. 이 단계의 image backend는 raw IMG/file만 뜻한다.
 
 ## 8. Target server, 설정과 CLI
 
@@ -299,10 +299,12 @@ crates.io에는 올리지 않고 GitHub release의 실행 파일로 배포한다
 
 ## 12. VHD/VMDK 지원 (최후 순위)
 
-이 단계는 1~11단계의 모든 과업이 완료된 뒤에만 시작한다. 그 전까지 VHD/VMDK는 지원하지 않는 backend이며, 지원 범위와 알려진 제한 문서에 미지원으로 기록한다.
+VHD는 사용자 요청으로 앞당겨 구현했다. VMDK는 1~11단계의 모든 과업이 완료된 뒤에만 시작하며, 그 전까지 알려진 제한 문서에 미지원으로 기록한다.
 
-- [ ] VHD/VMDK 지원 범위와 외부 라이브러리 도입 여부 조사 — 원본 DiskAccessLibrary의 지원 범위(fixed/dynamic VHD, VMDK)를 기준선으로 사용
-- [ ] 조사 결과에 따른 backend 구현과 `StorageBackend` trait 뒤 격리
+- [-] fixed/dynamic VHD 읽기와 쓰기 (`vhd` backend). 외부 의존성 없이 `vhd` 모듈에 구현. `qemu-img`와의 상호 교차 확인 완료, Windows가 만든 VHD와 Windows Initiator로 하는 실기기 검증 대기
+- [ ] VHD 파일 생성, differencing VHD와 VHDX 지원 여부 결정
+- [ ] VMDK 지원 범위와 외부 라이브러리 도입 여부 조사
+- [ ] 조사 결과에 따른 VMDK backend 구현과 `StorageBackend` trait 뒤 격리
 
 완료 조건:
 

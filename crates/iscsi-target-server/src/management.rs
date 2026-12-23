@@ -14,6 +14,7 @@ use crate::scsi_target::{
     StorageBackend, StorageError,
 };
 use crate::target_login::TargetLoginProcessor;
+use crate::vhd::{VhdBackend, VhdFormat};
 
 #[derive(Debug, Clone)]
 pub struct TargetServiceApi {
@@ -232,6 +233,7 @@ struct BackendFacts {
     virtual_identity_active: Option<bool>,
     /// physical disk를 host로부터 보호하는 방식.
     disk_protection: Option<String>,
+    vhd_format: Option<VhdFormat>,
 }
 
 #[derive(Debug)]
@@ -310,6 +312,23 @@ fn log_lun_ready(config: &LunConfig, info: &LunInfo, serial: &str, facts: &Backe
             serial,
             "LUN ready"
         ),
+        LunBackendConfig::Vhd {
+            path,
+            durable_flush,
+            ..
+        } => tracing::info!(
+            lun,
+            backend = "vhd",
+            path = %path.display(),
+            format = facts.vhd_format.map(tracing::field::display),
+            capacity_bytes,
+            block_size,
+            block_count,
+            read_only,
+            durable_flush,
+            serial,
+            "LUN ready"
+        ),
         LunBackendConfig::WindowsPhysicalDrive {
             device_number,
             virtual_disk_identity,
@@ -377,6 +396,23 @@ fn build_backend(
             backend.set_durable_flush(*durable_flush);
             Ok((Box::new(backend), BackendFacts::default()))
         }
+        LunBackendConfig::Vhd {
+            path,
+            read_only,
+            durable_flush,
+        } => {
+            let mut backend = if *read_only {
+                VhdBackend::open_read_only(path)?
+            } else {
+                VhdBackend::open_read_write(path)?
+            };
+            backend.set_durable_flush(*durable_flush);
+            let facts = BackendFacts {
+                vhd_format: Some(backend.format()),
+                ..BackendFacts::default()
+            };
+            Ok((Box::new(backend), facts))
+        }
         LunBackendConfig::WindowsPhysicalDrive {
             device_number,
             read_only,
@@ -422,6 +458,7 @@ fn build_windows_physical_drive(
         disk_protection: backend
             .disk_protection()
             .map(|protection| protection.to_string()),
+        vhd_format: None,
     };
     if virtual_disk_identity {
         let backend = crate::disk_identity::VirtualDiskIdentity::new(Box::new(backend))?;
@@ -830,6 +867,36 @@ mod tests {
         assert!(api.targets().unwrap().is_empty());
     }
 
+    #[test]
+    fn file_that_is_not_a_vhd_is_reported_with_the_lun() {
+        let path =
+            std::env::temp_dir().join(format!("iscsi-target-not-a-vhd-{}.vhd", std::process::id()));
+        std::fs::write(&path, [0; 4096]).unwrap();
+        let mut target = TargetConfig::new(target_name("not-a-vhd"));
+        target
+            .add_lun(
+                LunConfig::new(
+                    1,
+                    LunBackendConfig::Vhd {
+                        path: path.clone(),
+                        read_only: false,
+                        durable_flush: true,
+                    },
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        let error = TargetServiceApi::new().add_target(target).unwrap_err();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "could not open LUN 1 (VHD {}): the file is not a VHD, or its footer is damaged",
+                path.display()
+            )
+        );
+    }
+
     /// 이 thread에서 `run`이 남긴 로그를 모아 돌려준다.
     fn captured_log(run: impl FnOnce()) -> String {
         #[derive(Clone, Default)]
@@ -1010,6 +1077,7 @@ mod tests {
             }),
             virtual_identity_active: Some(true),
             disk_protection: Some("offline".to_owned()),
+            vhd_format: None,
         };
         assert_eq!(
             captured_log(|| log_lun_ready(&config, &info, "0CCD5F7D53575CE3", &facts)),

@@ -35,6 +35,7 @@ const WIRE: &[Module] = &[
 const SCSI_AND_STORAGE: &[Module] = &[
     module!("scsi_target"),
     module!("disk_identity"),
+    module!("vhd"),
     module!("platform", "platform/windows.rs"),
 ];
 

@@ -113,7 +113,7 @@ name = "iqn.2026-10.local.test:disk"
 #     disk가 하나뿐이면 0을 쓴다.
 #
 #   backend (필수)
-#     disk의 내용을 어디에 둘지 정한다. 아래 6.1~6.4 중 하나이며, backend마다 쓰는
+#     disk의 내용을 어디에 둘지 정한다. 아래 6.1~6.5 중 하나이며, backend마다 쓰는
 #     key가 다르다.
 #
 #   read-only (기본 false)
@@ -139,7 +139,7 @@ read-only = false
 
 # --- 6.2 backend = "file" — 이미지 파일 -----------------------------------------
 # raw 이미지 파일을 disk로 내보낸다. 파일은 미리 만들어 두어야 하고, 파일 크기가 disk
-# 크기가 된다. VHD, VMDK 같은 가상 disk 형식은 지원하지 않는다.
+# 크기가 된다. VHD 파일은 6.3의 "vhd" backend를 쓴다.
 #
 #   path (필수)          이미지 파일의 경로.
 #   block-size (필수)    block 하나의 크기(byte). 파일 크기가 이 값의 배수여야 한다.
@@ -157,7 +157,30 @@ read-only = false
 # durable-flush = true
 
 
-# --- 6.3 backend = "windows-physical-drive" — 물리 disk 전체 ---------------------
+# --- 6.3 backend = "vhd" — VHD 가상 disk 파일 -----------------------------------
+# fixed와 dynamic VHD를 disk로 내보낸다. 파일은 미리 만들어 두어야 한다(Windows 디스크
+# 관리의 "VHD 만들기"나 diskpart의 `create vdisk`). disk 크기는 파일에 기록된 값이고 block
+# size는 512이다. dynamic VHD는 Initiator가 쓰는 만큼 파일이 커지므로 드라이브에 여유
+# 공간이 있어야 한다.
+#
+# server가 열어 둔 동안에는 다른 프로그램이 이 파일에 쓸 수 없다. Windows에 연결(attach)되어
+# 있거나 다른 LUN이 쓰는 VHD는 먼저 분리한다. differencing VHD와 VHDX, VMDK는 지원하지
+# 않는다. differencing VHD의 parent인 파일에 쓰면 그 child가 깨지므로 read-only로 둔다.
+#
+#   path (필수)          VHD 파일의 경로.
+#   durable-flush (기본 true)
+#                        6.2와 같다. dynamic VHD에서는 파일을 늘릴 때도 disk 기록까지
+#                        기다린다.
+#
+# [[targets.luns]]
+# lun = 2
+# backend = "vhd"
+# path = "disk.vhd"
+# read-only = false
+# durable-flush = true
+
+
+# --- 6.4 backend = "windows-physical-drive" — 물리 disk 전체 ---------------------
 # USB 메모리를 포함한 물리 disk 하나를 통째로 내보낸다. 관리자 권한으로 실행해야 한다.
 #
 # serve를 시작하면 경고 로그를 남기고 이 disk를 offline으로 바꾼다. serve하는 동안 이
@@ -181,14 +204,14 @@ read-only = false
 #     나타나지 않는다.
 #
 # [[targets.luns]]
-# lun = 2
+# lun = 3
 # backend = "windows-physical-drive"
 # device-number = 2
 # read-only = false
 # virtual-disk-identity = true
 
 
-# --- 6.4 backend = "windows-volume" — volume 하나 --------------------------------
+# --- 6.5 backend = "windows-volume" — volume 하나 --------------------------------
 # 드라이브 문자가 붙은 volume 하나를 disk로 내보낸다. 관리자 권한으로 실행해야 한다.
 # Initiator에게는 partition table이 없는 disk로 보인다.
 # 쓰기를 허용하면(read-only = false) serve하는 동안 이 PC에서 volume을 잠그고 dismount한다.
@@ -197,7 +220,7 @@ read-only = false
 #   drive-letter (필수)  내보낼 volume의 드라이브 문자. 영문자 하나.
 #
 # [[targets.luns]]
-# lun = 3
+# lun = 4
 # backend = "windows-volume"
 # drive-letter = "E"
 # read-only = true

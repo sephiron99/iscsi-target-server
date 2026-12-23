@@ -279,6 +279,14 @@ enum LunDocument {
         #[serde(default = "default_durable_flush")]
         durable_flush: bool,
     },
+    Vhd {
+        lun: u64,
+        path: PathBuf,
+        #[serde(default)]
+        read_only: bool,
+        #[serde(default = "default_durable_flush")]
+        durable_flush: bool,
+    },
     WindowsPhysicalDrive {
         lun: u64,
         device_number: u32,
@@ -322,6 +330,19 @@ impl LunDocument {
                 LunBackendConfig::File {
                     path: resolve_path(base, path),
                     block_size,
+                    read_only,
+                    durable_flush,
+                },
+            ),
+            Self::Vhd {
+                lun,
+                path,
+                read_only,
+                durable_flush,
+            } => (
+                lun,
+                LunBackendConfig::Vhd {
+                    path: resolve_path(base, path),
                     read_only,
                     durable_flush,
                 },
@@ -375,6 +396,16 @@ impl LunDocument {
                 lun: lun.lun(),
                 path: path.clone(),
                 block_size: *block_size,
+                read_only: *read_only,
+                durable_flush: *durable_flush,
+            },
+            LunBackendConfig::Vhd {
+                path,
+                read_only,
+                durable_flush,
+            } => Self::Vhd {
+                lun: lun.lun(),
+                path: path.clone(),
                 read_only: *read_only,
                 durable_flush: *durable_flush,
             },
@@ -936,6 +967,11 @@ durable-flush = true
             LunBackendConfig::File {
                 path: directory.path("disk.img"),
                 block_size: 4096,
+                read_only: true,
+                durable_flush: false,
+            },
+            LunBackendConfig::Vhd {
+                path: directory.path("disk.vhd"),
                 read_only: true,
                 durable_flush: false,
             },

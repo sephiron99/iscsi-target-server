@@ -2,8 +2,8 @@
 
 A user-space iSCSI target server for Windows 10 and 11, written in Rust.
 
-It exports a memory disk, a raw image file, a Windows volume, or a whole physical
-disk (USB flash drives included) as iSCSI disks that an initiator on the same PC
+It exports a memory disk, a raw image or VHD file, a Windows volume, or a whole
+physical disk (USB flash drives included) as iSCSI disks that an initiator on the same PC
 or on another machine can attach.
 
 ## Relationship to iSCSIConsole
@@ -27,7 +27,7 @@ The main differences:
 | Authentication | None | None and one-way CHAP |
 | Header/Data digest | Not supported | CRC32C |
 | Targets per server | Several | Exactly one, with several LUNs |
-| Virtual disk formats | VHD, VMDK | Not supported |
+| Virtual disk formats | VHD, VMDK | VHD (fixed and dynamic) |
 | User interface | Windows Forms GUI | Command-line server with a TOML configuration file |
 | Platform | Windows, Mono | Windows 10 and 11 only |
 
@@ -48,6 +48,7 @@ Not yet verified:
 
 - Linux open-iscsi and initiators on another machine
 - Repartitioning a physical disk through iSCSI while `virtual-disk-identity` is on
+- Serving a VHD file to a Windows initiator
 - Removing a USB disk while it is being served
 - Long-running operation and recovery from abnormal disconnects
 
@@ -78,6 +79,7 @@ Do not use it for data you cannot afford to lose.
 |---|---|
 | `memory` | A RAM disk. Empty on every start. |
 | `file` | A raw image file. |
+| `vhd` | A fixed or dynamic VHD file. |
 | `windows-physical-drive` | A whole physical disk. Requires administrator rights. |
 | `windows-volume` | A single volume by drive letter. Requires administrator rights. |
 
@@ -167,11 +169,28 @@ virtual-disk-identity = true
   do not change.
 - Always disconnect the initiator before stopping the server.
 
+### Serving a VHD file
+
+```toml
+[[targets.luns]]
+lun = 0
+backend = "vhd"
+path = "disk.vhd"
+read-only = false
+```
+
+- Create the file first, for example with Disk Management or `create vdisk` in `diskpart`.
+- The disk size comes from the file. The block size is always 512.
+- A dynamic VHD grows as the initiator writes to it.
+- The server locks the file while it is open. Detach the VHD from Windows first, and
+  do not use the same file for two LUNs.
+- Do not write to a VHD that is the parent of a differencing VHD. That breaks the child.
+
 ## Limitations
 
 - Windows 10 and 11 are the only supported platforms for the server.
 - One target per server. Use several LUNs to export several disks.
-- No VHD or VMDK support.
+- No differencing VHD, VHDX or VMDK support, and VHD files cannot be created by the server.
 - The GUI edits the Target name, listen address and LUNs, but it cannot edit CHAP
   settings, create image files or list sessions yet. No Windows service integration.
 - Error recovery level 0 only, and one connection per session.
@@ -194,7 +213,7 @@ By role the library falls into four layers, and upper layers depend on lower one
 |---|---|
 | Service and configuration | `server`, `config`, `config_file`, `management`, `target_service`, `connection_io` |
 | Target protocol state machines | `connection`, `control_state`, `target_login`, `negotiation`, `login_policy`, `auth`, `serial` |
-| SCSI and storage | `scsi_target`, `disk_identity`, `platform/windows` |
+| SCSI and storage | `scsi_target`, `disk_identity`, `vhd`, `platform/windows` |
 | Wire format | `lib` (`Pdu`), `frame`, `codec`, `digest`, `bhs`, `opcode`, `login`, `control`, `scsi`, `error` |
 
 Other documents, all in Korean:

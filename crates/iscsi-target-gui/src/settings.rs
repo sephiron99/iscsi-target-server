@@ -199,6 +199,7 @@ fn iqn_label(computer_name: &str) -> String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BackendKind {
     File,
+    Vhd,
     PhysicalDrive,
     Volume,
     Memory,
@@ -206,11 +207,18 @@ pub enum BackendKind {
 
 impl BackendKind {
     /// dialog의 목록에 보이는 순서.
-    pub const ALL: [Self; 4] = [Self::File, Self::PhysicalDrive, Self::Volume, Self::Memory];
+    pub const ALL: [Self; 5] = [
+        Self::File,
+        Self::Vhd,
+        Self::PhysicalDrive,
+        Self::Volume,
+        Self::Memory,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::File => "Image file",
+            Self::File => "Raw image file",
+            Self::Vhd => "VHD file (fixed or dynamic)",
             Self::PhysicalDrive => "Physical drive",
             Self::Volume => "Volume (drive letter)",
             Self::Memory => "Memory (lost when the server stops)",
@@ -229,7 +237,7 @@ impl BackendKind {
     }
 
     pub fn uses_path(self) -> bool {
-        self == Self::File
+        matches!(self, Self::File | Self::Vhd)
     }
 
     pub fn uses_block_size(self) -> bool {
@@ -249,7 +257,7 @@ impl BackendKind {
     }
 
     pub fn uses_durable_flush(self) -> bool {
-        self == Self::File
+        matches!(self, Self::File | Self::Vhd)
     }
 
     pub fn uses_virtual_disk_identity(self) -> bool {
@@ -314,6 +322,16 @@ impl LunForm {
                 form.read_only = *read_only;
                 form.durable_flush = *durable_flush;
             }
+            LunBackendConfig::Vhd {
+                path,
+                read_only,
+                durable_flush,
+            } => {
+                form.kind = BackendKind::Vhd;
+                form.path = path.to_string_lossy().into_owned();
+                form.read_only = *read_only;
+                form.durable_flush = *durable_flush;
+            }
             LunBackendConfig::WindowsPhysicalDrive {
                 device_number,
                 read_only,
@@ -340,18 +358,17 @@ impl LunForm {
     pub fn to_config(&self) -> Result<LunConfig, String> {
         let lun: u64 = parse_number(&self.lun, "The LUN number")?;
         let backend = match self.kind {
-            BackendKind::File => {
-                let path = self.path.trim();
-                if path.is_empty() {
-                    return Err("Choose the image file.".into());
-                }
-                LunBackendConfig::File {
-                    path: PathBuf::from(path),
-                    block_size: parse_number(&self.block_size, "The block size")?,
-                    read_only: self.read_only,
-                    durable_flush: self.durable_flush,
-                }
-            }
+            BackendKind::File => LunBackendConfig::File {
+                path: self.image_path()?,
+                block_size: parse_number(&self.block_size, "The block size")?,
+                read_only: self.read_only,
+                durable_flush: self.durable_flush,
+            },
+            BackendKind::Vhd => LunBackendConfig::Vhd {
+                path: self.image_path()?,
+                read_only: self.read_only,
+                durable_flush: self.durable_flush,
+            },
             BackendKind::PhysicalDrive => LunBackendConfig::WindowsPhysicalDrive {
                 device_number: if self.device_number.trim().is_empty() {
                     return Err("Choose the disk.".into());
@@ -385,6 +402,14 @@ impl LunForm {
                 message
             }
         })
+    }
+
+    fn image_path(&self) -> Result<PathBuf, String> {
+        let path = self.path.trim();
+        if path.is_empty() {
+            return Err("Choose the image file.".into());
+        }
+        Ok(PathBuf::from(path))
     }
 }
 
@@ -630,6 +655,11 @@ mod tests {
                 read_only: false,
                 durable_flush: false,
             },
+            LunBackendConfig::Vhd {
+                path: PathBuf::from(r"C:\images\disk.vhd"),
+                read_only: true,
+                durable_flush: false,
+            },
             LunBackendConfig::WindowsPhysicalDrive {
                 device_number: 2,
                 read_only: false,
@@ -646,7 +676,7 @@ mod tests {
             assert_eq!(BackendKind::from_index(form.kind.index()), Some(form.kind));
             assert_eq!(form.to_config().unwrap(), config);
         }
-        assert_eq!(BackendKind::from_index(4), None);
+        assert_eq!(BackendKind::from_index(5), None);
     }
 
     #[test]
@@ -671,7 +701,7 @@ mod tests {
 
     #[test]
     fn invalid_form_input_is_rejected_with_a_message_for_the_field() {
-        let cases: [Case<LunForm>; 10] = [
+        let cases: [Case<LunForm>; 11] = [
             (|f| f.lun = "".into(), "The LUN number is required."),
             (
                 |f| f.lun = "-1".into(),
@@ -682,6 +712,13 @@ mod tests {
                 "LUN 16384 is outside the supported range 0..=16383.",
             ),
             (|f| f.path = " ".into(), "Choose the image file."),
+            (
+                |f| {
+                    f.kind = BackendKind::Vhd;
+                    f.path = " ".into();
+                },
+                "Choose the image file.",
+            ),
             (
                 |f| f.block_size = "0".into(),
                 "The block size and block count must be greater than zero.",

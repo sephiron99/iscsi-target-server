@@ -227,8 +227,8 @@ crates.io에는 올리지 않는다. 명시적인 결정 없이 라이선스를 
 6. Target server와 설정/관리 인터페이스
 7. Initiator 상호운용성, 장시간 실행, 비정상 입력과 recovery 테스트
 8. 문서화, 라이선스 감사와 release 준비
-9. VHD/VMDK 가상 디스크 포맷 지원 — 위의 모든 과업이 완성된 뒤 최후 순위
+9. VMDK 가상 디스크 포맷 지원 — 위의 모든 과업이 완성된 뒤 최후 순위
 
-VHD/VMDK는 9번에 도달하기 전에는 조사, 의존성 추가와 구현을 시작하지 않는다. 그때까지 지원하는 image backend는 raw IMG/file뿐이다.
+fixed/dynamic VHD는 사용자 요청으로 앞당겨 구현했다(`vhd` 모듈). VMDK는 9번에 도달하기 전에는 조사, 의존성 추가와 구현을 시작하지 않는다. 그때까지 지원하는 image backend는 raw IMG/file과 VHD이다.
 
 아키텍처, 검증 명령 또는 배포 계획이 실질적으로 바뀌면 이 문서를 갱신한다.

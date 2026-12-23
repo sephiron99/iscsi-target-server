@@ -6,8 +6,8 @@
 ## 요약
 
 - 이 프로젝트는 **프로토콜 정확성, 보안, 테스트**에서 원본을 앞선다: CHAP, CRC32C digest, Task Management, serial number 산술, 자원 상한, 113개 단위/통합 테스트.
-- 원본이 앞선 영역은 **storage backend 다양성**(VHD dynamic, VMDK, dynamic volume, SPTI), **실전 검증 이력**, **실행 가능한 완제품**이라는 점이다.
-- plan.md의 우선순위(8단계 server → 상호운용 검증)가 실전 검증과 완제품 격차를 겨냥한다. VHD/VMDK 격차는 모든 과업이 완성된 뒤 최후 순위(plan 12단계)로 미뤘다.
+- 원본이 앞선 영역은 **storage backend 다양성**(VMDK, dynamic volume, SPTI), **실전 검증 이력**, **실행 가능한 완제품**이라는 점이다.
+- plan.md의 우선순위(8단계 server → 상호운용 검증)가 실전 검증과 완제품 격차를 겨냥한다. VHD는 읽기와 쓰기를 지원하고, VMDK 격차는 모든 과업이 완성된 뒤 최후 순위(plan 12단계)로 미뤘다.
 
 ## 인증 (CHAP)
 
@@ -69,15 +69,15 @@ Block Limits, Block Device Characteristics 제공.
 |---------------------------------------------|-----------------------------------------------|------------------------------------|
 | memory (RAM disk)                           | 있음 (GUI에서 생성)                           | 있음 (테스트용)                    |
 | raw IMG/file                                | 있음                                          | 있음 (sparse 생성 + durable flush) |
-| VHD fixed                                   | 있음 (생성 가능)                              | 없음 (plan 12단계, 최후 순위)      |
-| VHD dynamic                                 | 있음                                          | 없음 (동일)                        |
-| VMDK                                        | 있음                                          | 없음 (동일)                        |
+| VHD fixed                                   | 있음 (생성 가능)                              | 있음 (`vhd.rs`, 생성은 없음)       |
+| VHD dynamic                                 | 있음                                          | 있음 (`vhd.rs`, 생성은 없음)       |
+| VMDK                                        | 있음                                          | 없음 (plan 12단계, 최후 순위)      |
 | 물리 디스크 (Windows)                       | 있음                                          | 있음 (`platform/windows.rs`)       |
 | basic volume                                | 있음                                          | volume lock/read 지원              |
 | dynamic volume (소프트웨어 RAID)            | 있음                                          | 없음                               |
 | SPTI pass-through (실 SCSI 장치에 CDB 전달) | 있음 (`ISCSI/Win32/SCSITarget/SPTITarget.cs`) | 없음, 계획에도 없음                |
 
-원본 README가 내세우는 대표 기능이 가상 디스크 서빙이므로, 기능 격차의 본체는 **VHD(특히 dynamic) 지원**이다. 이 격차는 의도적으로 남겨 두며, plan 1~11단계가 모두 끝난 뒤 12단계에서 다룬다.
+fixed와 dynamic VHD는 읽고 쓸 수 있다. 남은 가상 디스크 격차는 VMDK와 VHD 파일 생성이며, VMDK는 plan 1~11단계가 모두 끝난 뒤 12단계에서 다룬다.
 
 ## 관리·운영 비교
 
@@ -104,4 +104,4 @@ Block Limits, Block Device Characteristics 제공.
 ## 이 비교에서 나온 plan.md 반영 후보
 
 - [ ] 5단계: `RESERVE(6)`/`RELEASE(6)` (필요 시 `READ(6)`/`WRITE(6)`, `VERIFY` stub) 지원 여부 결정
-- 12단계(최후 순위) VHD/VMDK 조사 시 원본의 DiskAccessLibrary 지원 범위(fixed/dynamic VHD, VMDK, dynamic volume)를 기준선으로 사용
+- 12단계(최후 순위) VMDK 조사 시 원본의 DiskAccessLibrary 지원 범위(VMDK, dynamic volume)를 기준선으로 사용

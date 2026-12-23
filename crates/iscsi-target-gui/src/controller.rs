@@ -322,6 +322,7 @@ pub fn describe_backend(backend: &LunBackendConfig) -> String {
     match backend {
         LunBackendConfig::Memory { .. } => "Memory".to_owned(),
         LunBackendConfig::File { path, .. } => format!("File {}", path.display()),
+        LunBackendConfig::Vhd { path, .. } => format!("VHD {}", path.display()),
         LunBackendConfig::WindowsPhysicalDrive { device_number, .. } => {
             format!("Physical drive {device_number}")
         }

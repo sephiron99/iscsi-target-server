@@ -145,6 +145,12 @@ pub enum LunBackendConfig {
         read_only: bool,
         durable_flush: bool,
     },
+    /// VHD 가상 disk 파일. 크기와 block size는 파일에 기록된 값을 쓴다.
+    Vhd {
+        path: PathBuf,
+        read_only: bool,
+        durable_flush: bool,
+    },
     WindowsPhysicalDrive {
         device_number: u32,
         read_only: bool,
@@ -172,6 +178,7 @@ impl LunBackendConfig {
                 validate_path(path)?;
                 validate_geometry(*block_size, 1)
             }
+            Self::Vhd { path, .. } => validate_path(path),
             Self::WindowsPhysicalDrive { .. } => Ok(()),
             Self::WindowsVolume { drive_letter, .. } if drive_letter.is_ascii_alphabetic() => {
                 Ok(())
@@ -189,6 +196,7 @@ impl fmt::Display for LunBackendConfig {
         match self {
             Self::Memory { .. } => formatter.write_str("memory"),
             Self::File { path, .. } => write!(formatter, "file {}", path.display()),
+            Self::Vhd { path, .. } => write!(formatter, "VHD {}", path.display()),
             Self::WindowsPhysicalDrive { device_number, .. } => {
                 write!(formatter, "physical drive {device_number}")
             }

@@ -8,6 +8,8 @@ use std::sync::{Arc, Mutex};
 
 use bytes::Bytes;
 
+use crate::vhd::VhdError;
+
 pub const STATUS_GOOD: u8 = 0x00;
 pub const STATUS_CHECK_CONDITION: u8 = 0x02;
 pub const DEFAULT_MAX_SCSI_TRANSFER_LENGTH: usize = 16 * 1024 * 1024;
@@ -76,6 +78,8 @@ pub enum StorageError {
     ReadOnly,
     #[error(transparent)]
     Io(#[from] StorageIoError),
+    #[error(transparent)]
+    Vhd(#[from] VhdError),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,6 +123,8 @@ impl std::error::Error for StorageIoError {}
 pub enum StorageIoOperation {
     #[error("open")]
     Open,
+    #[error("lock")]
+    Lock,
     #[error("metadata")]
     Metadata,
     #[error("resize")]
@@ -992,6 +998,10 @@ fn storage_error(error: StorageError) -> ScsiExecution {
         StorageError::ReadOnly => check_condition(SENSE_DATA_PROTECT, 0x27, 0x00),
         StorageError::Io(error) => {
             log_storage_io_error(&error);
+            check_condition(0x03, 0x11, 0x00)
+        }
+        StorageError::Vhd(error) => {
+            tracing::error!(%error, "VHD storage failed");
             check_condition(0x03, 0x11, 0x00)
         }
     }
