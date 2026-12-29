@@ -1,6 +1,6 @@
 //! WinSafe control을 다룰 때 되풀이되는 작은 도우미.
 
-use winsafe::{self as w, co, gui};
+use winsafe::{self as w, co, gui, msg, prelude::*};
 
 /// Edit의 글자를 읽는다.
 ///
@@ -16,4 +16,11 @@ pub fn text(edit: &gui::Edit) -> w::SysResult<String> {
 pub fn text_length(hwnd: &w::HWND) -> w::SysResult<i32> {
     w::SetLastError(co::ERROR::SUCCESS);
     hwnd.GetWindowTextLength()
+}
+
+/// Edit를 고칠 수 없게 하거나 되돌린다. 비활성과 달리 글자를 선택하고 복사할 수 있다.
+pub fn set_read_only(edit: &gui::Edit, read_only: bool) -> w::SysResult<()> {
+    // SAFETY: EM_SETREADONLY는 pointer를 넘기지 않고 Edit control의 스타일만 바꾼다. 받는
+    // 창은 살아 있는 `gui::Edit`의 것이다.
+    unsafe { edit.hwnd().SendMessage(msg::EmSetReadOnly { read_only }) }
 }

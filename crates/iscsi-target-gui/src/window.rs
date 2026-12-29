@@ -652,7 +652,10 @@ impl MainWindow {
         ] {
             button.hwnd().EnableWindow(editable);
         }
-        for edit in [&self.target_name, &self.listen_address, &self.listen_port] {
+        // Initiator에 옮겨 적을 수 있게, 서버가 도는 동안에도 Target 이름은 선택과 복사를
+        // 허용한다. 비활성으로 두면 글자를 선택할 수 없다.
+        controls::set_read_only(&self.target_name, !editable)?;
+        for edit in [&self.listen_address, &self.listen_port] {
             edit.hwnd().EnableWindow(editable);
         }
         self.stop.hwnd().EnableWindow(state.can_stop());
