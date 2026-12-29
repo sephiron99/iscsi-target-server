@@ -31,6 +31,7 @@ pub mod scsi;
 pub mod scsi_target;
 pub mod serial;
 pub mod target_login;
+pub mod vhd;
 
 #[cfg(test)]
 mod layering;
@@ -92,6 +93,7 @@ pub use target_service::{
     TargetService, TargetServiceConfig, TargetServiceError, TargetServiceHandle,
     TargetServiceSummary,
 };
+pub use vhd::{VhdError, VhdFormat};
 
 use bytes::{BufMut, Bytes, BytesMut};
 

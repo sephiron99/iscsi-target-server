@@ -12,6 +12,7 @@ use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use iscsi_target_server::vhd::VHD_SECTOR_SIZE;
 use iscsi_target_server::{LocalTimestamp, LunBackendConfig, LunConfig, ServerConfig};
 use winsafe::{self as w, co, gui, prelude::*};
 
@@ -853,6 +854,7 @@ fn lun_columns(lun: &LunConfig, opened: Option<&LunView>) -> [String; 5] {
             read_only,
             ..
         } => (Some(*block_size), None, *read_only),
+        LunBackendConfig::Vhd { read_only, .. } => (Some(VHD_SECTOR_SIZE), None, *read_only),
         LunBackendConfig::WindowsPhysicalDrive { read_only, .. }
         | LunBackendConfig::WindowsVolume { read_only, .. } => (None, None, *read_only),
     };
