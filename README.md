@@ -182,8 +182,9 @@ read-only = false
 - Create the file first, for example with Disk Management or `create vdisk` in `diskpart`.
 - The disk size comes from the file. The block size is always 512.
 - A dynamic VHD grows as the initiator writes to it.
-- The server locks the file while it is open. Detach the VHD from Windows first, and
-  do not use the same file for two LUNs.
+- While the server is using the file, other programs cannot open it (with
+  `read-only = true` they can still read it). Detach the VHD from Windows first, and do
+  not use the same file for two LUNs.
 - Do not write to a VHD that is the parent of a differencing VHD. That breaks the child.
 
 ## Limitations

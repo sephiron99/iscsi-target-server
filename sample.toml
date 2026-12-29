@@ -163,9 +163,10 @@ read-only = false
 # size는 512이다. dynamic VHD는 Initiator가 쓰는 만큼 파일이 커지므로 드라이브에 여유
 # 공간이 있어야 한다.
 #
-# server가 열어 둔 동안에는 다른 프로그램이 이 파일에 쓸 수 없다. Windows에 연결(attach)되어
-# 있거나 다른 LUN이 쓰는 VHD는 먼저 분리한다. differencing VHD와 VHDX, VMDK는 지원하지
-# 않는다. differencing VHD의 parent인 파일에 쓰면 그 child가 깨지므로 read-only로 둔다.
+# server가 열어 둔 동안에는 다른 프로그램이 이 파일을 열 수 없다(read-only이면 읽기만 할 수
+# 있다). Windows에 연결(attach)되어 있거나 다른 LUN이 쓰는 VHD는 먼저 분리한다.
+# differencing VHD와 VHDX, VMDK는 지원하지 않는다. differencing VHD의 parent인 파일에 쓰면
+# 그 child가 깨지므로 read-only로 둔다.
 #
 #   path (필수)          VHD 파일의 경로.
 #   durable-flush (기본 true)

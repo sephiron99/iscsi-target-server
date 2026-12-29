@@ -301,7 +301,7 @@ crates.io에는 올리지 않고 GitHub release의 실행 파일로 배포한다
 
 VHD는 사용자 요청으로 앞당겨 구현했다. VMDK는 1~11단계의 모든 과업이 완료된 뒤에만 시작하며, 그 전까지 알려진 제한 문서에 미지원으로 기록한다.
 
-- [-] fixed/dynamic VHD 읽기와 쓰기 (`vhd` backend). 외부 의존성 없이 `vhd` 모듈에 구현. `qemu-img`와의 상호 교차 확인 완료, Windows가 만든 VHD와 Windows Initiator로 하는 실기기 검증 대기
+- [-] fixed/dynamic VHD 읽기와 쓰기 (`vhd` backend). 외부 의존성 없이 `vhd` 모듈에 구현. `qemu-img`와의 상호 교차 확인과 Windows가 만든 VHD 읽기/쓰기 확인 완료, Windows Initiator로 하는 실기기 검증 대기
 - [ ] VHD 파일 생성, differencing VHD와 VHDX 지원 여부 결정
 - [ ] VMDK 지원 범위와 외부 라이브러리 도입 여부 조사
 - [ ] 조사 결과에 따른 VMDK backend 구현과 `StorageBackend` trait 뒤 격리

@@ -14,7 +14,7 @@
 //!
 //! differencing disk와 VHDX는 지원하지 않는다.
 
-use std::fs::{File, OpenOptions, TryLockError};
+use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
@@ -82,8 +82,8 @@ pub enum VhdFormat {
 
 /// VHD 파일 하나를 512-byte block 장치로 보여 준다.
 ///
-/// 열려 있는 동안 파일을 lock한다. dynamic disk는 BAT를 메모리에 두고 쓰므로 다른
-/// writer가 끼어들면 파일 구조가 깨진다.
+/// 열려 있는 동안 다른 handle이 파일에 쓰지 못하게 한다([`restrict_sharing`]). dynamic
+/// disk는 BAT를 메모리에 두고 쓰므로 다른 writer가 끼어들면 파일 구조가 깨진다.
 #[derive(Debug)]
 pub struct VhdBackend {
     file: File,
@@ -104,23 +104,16 @@ impl VhdBackend {
     }
 
     fn open(path: &Path, read_only: bool) -> Result<Self, StorageError> {
-        let mut file = OpenOptions::new()
-            .read(true)
-            .write(!read_only)
-            .open(path)
-            .map_err(|error| storage_io_error(StorageIoOperation::Open, error))?;
-        let locked = if read_only {
-            file.try_lock_shared()
-        } else {
-            file.try_lock()
-        };
-        match locked {
-            Ok(()) => {}
-            Err(TryLockError::WouldBlock) => return Err(VhdError::InUse.into()),
-            Err(TryLockError::Error(error)) => {
-                return Err(storage_io_error(StorageIoOperation::Lock, error));
+        let mut options = OpenOptions::new();
+        options.read(true).write(!read_only);
+        restrict_sharing(&mut options, read_only);
+        let mut file = options.open(path).map_err(|error| {
+            if is_sharing_violation(&error) {
+                VhdError::InUse.into()
+            } else {
+                storage_io_error(StorageIoOperation::Open, error)
             }
-        }
+        })?;
 
         let length = file
             .metadata()
@@ -223,6 +216,37 @@ impl StorageBackend for VhdBackend {
         }
         Ok(())
     }
+}
+
+/// 쓰기로 열면 다른 handle을 모두 막고, 읽기로 열면 다른 reader만 허용한다.
+///
+/// byte range lock(`File::try_lock`)은 쓰지 않는다. 열기 자체는 막지 못해서, 다른
+/// 프로그램이 `OpenVirtualDisk`로 이 파일을 열면 오류 없이 server가 끝날 때까지 멈춘다.
+#[cfg(windows)]
+fn restrict_sharing(options: &mut OpenOptions, read_only: bool) {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::{FILE_SHARE_NONE, FILE_SHARE_READ};
+
+    options.share_mode(if read_only {
+        FILE_SHARE_READ
+    } else {
+        FILE_SHARE_NONE
+    });
+}
+
+#[cfg(not(windows))]
+fn restrict_sharing(_options: &mut OpenOptions, _read_only: bool) {}
+
+#[cfg(windows)]
+fn is_sharing_violation(error: &std::io::Error) -> bool {
+    use windows_sys::Win32::Foundation::ERROR_SHARING_VIOLATION;
+
+    error.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32)
+}
+
+#[cfg(not(windows))]
+fn is_sharing_violation(_error: &std::io::Error) -> bool {
+    false
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -371,8 +395,10 @@ impl DynamicDisk {
         let mut raw = vec![0; table_length];
         read_at(file, table_offset, &mut raw)?;
         let table: Vec<u32> = raw
-            .chunks_exact(BAT_ENTRY_LENGTH as usize)
-            .map(|entry| be_u32(entry, 0))
+            .as_chunks::<{ BAT_ENTRY_LENGTH as usize }>()
+            .0
+            .iter()
+            .map(|entry| u32::from_be_bytes(*entry))
             .collect();
 
         // sector마다 1 bit이고 sector 단위로 채운다.
@@ -915,6 +941,7 @@ mod tests {
         );
     }
 
+    #[cfg(windows)]
     #[test]
     fn writer_excludes_every_other_user_and_readers_share() {
         let file = TestFile::new(&empty_dynamic());
@@ -928,6 +955,25 @@ mod tests {
         let _first = VhdBackend::open_read_only(&file.0).unwrap();
         let _second = VhdBackend::open_read_only(&file.0).unwrap();
         assert_eq!(file.error(), VhdError::InUse);
+    }
+
+    /// 이 backend를 쓰지 않는 프로그램도 열기 단계에서 바로 거부되어야 한다.
+    #[cfg(windows)]
+    #[test]
+    fn other_programs_cannot_open_a_vhd_being_written() {
+        let file = TestFile::new(&empty_dynamic());
+        let writer = file.open();
+        assert!(is_sharing_violation(&File::open(&file.0).unwrap_err()));
+        drop(writer);
+
+        let other = File::open(&file.0).unwrap();
+        assert_eq!(file.error(), VhdError::InUse);
+        drop(other);
+
+        let _reader = VhdBackend::open_read_only(&file.0).unwrap();
+        assert!(File::open(&file.0).is_ok());
+        let error = OpenOptions::new().write(true).open(&file.0).unwrap_err();
+        assert!(is_sharing_violation(&error));
     }
 
     #[test]

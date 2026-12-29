@@ -123,8 +123,6 @@ impl std::error::Error for StorageIoError {}
 pub enum StorageIoOperation {
     #[error("open")]
     Open,
-    #[error("lock")]
-    Lock,
     #[error("metadata")]
     Metadata,
     #[error("resize")]
