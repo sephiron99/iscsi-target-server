@@ -1,6 +1,6 @@
 # iSCSI Target Server 남은 작업 계획
 
-최종 갱신: 2026-10-08
+최종 갱신: 2026-12-30
 
 ## 상태 표기
 
@@ -27,8 +27,13 @@
 - runtime 독립적인 `FrameCodec`과 이를 감싸는 Tokio codec
 - 송수신 방향별 data segment 크기 제한
 - Login text parsing과 Target 측 frame parameter 협상
+- Login 정책과 응답 생성, 단방향 CHAP, Connection/Session 상태와 sequence number 관리
+- NOP, Text, Logout, Reject, Task Management와 `SendTargets` discovery
+- SCSI 명령 실행과 여러 LUN, Data-In/Data-Out/R2T 전송
+- memory, raw file, Windows physical disk/volume backend
+- 설정 파일, 관리 API, `iscsi-targetd`와 WinSafe GUI
 
-현재 Login 협상 관련 변경은 worktree에 미커밋 상태로 남아 있으므로 1단계에서 먼저 정리한다.
+1~6단계와 8단계는 4단계의 open-iscsi 검증만 남았다. 7단계는 `[-]` 항목의 Windows CI와 실기기 검증이, 9단계는 GUI의 나머지 기능과 검증이 남았다. 10단계부터는 대부분 시작 전이다.
 
 ## 1. 현재 Login 협상 변경 완료
 
